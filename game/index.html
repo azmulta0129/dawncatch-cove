@@ -860,15 +860,58 @@ function drawToast(){
   ctx.restore();
 }
 
+/* ---------- deterministic screenshot states (?shot=start|play|end) ---------- */
+const SHOT = new URLSearchParams(location.search).get('shot')
+  || new URLSearchParams(location.hash.slice(1)).get('shot');
+function shotCatch(speciesIdx, kg, value){
+  return { species: SPECIES[speciesIdx], kg, value };
+}
+function setupShot(){
+  if (!SHOT) return;
+  resetDay();
+  if (SHOT === 'start'){
+    els.menu.hidden = false; els.end.hidden = true;
+    setState('menu');
+    return;
+  }
+  els.menu.hidden = true; els.end.hidden = true;
+  const catches = SHOT === 'end'
+    ? [shotCatch(1,0.7,8), shotCatch(2,1.2,12), shotCatch(3,1.8,21),
+       shotCatch(2,1.5,15), shotCatch(4,1.6,30), shotCatch(3,2.3,26),
+       shotCatch(5,2.6,58)]
+    : [shotCatch(1,0.7,8), shotCatch(2,1.2,12), shotCatch(3,1.8,21)];
+  for (const c of catches) addLogEntry(c);
+  catchCount = catches.length;
+  worth = catches.reduce((a,c)=>a+c.value,0);
+  best = catches[catches.length-1];
+  if (SHOT === 'end'){
+    coins = 96; combo = 4; timeLeft = 0;
+    upgrades = { lure:1, line:1, charm:0 };
+    syncHud(); syncShop();
+    endDay();
+    return;
+  }
+  // play: a Golden Koi hooked in deep water, tension needle in the green
+  coins = worth; combo = 3; timeLeft = 52;
+  fish = shotCatch(5, 2.6, 58);
+  bobber = { x:760, y:WATER_Y, vx:0, vy:0, landed:true };
+  castDepth = 2; aimX = 760;
+  reel = { progress:58, tension:55, struggle:0.5, struggleIn:1.2 };
+  setState('reeling'); stateT = 3;
+  setHint('Hooked! HOLD to reel, RELEASE when tension nears the red. Keep the needle in the green!');
+  syncHud(); syncShop();
+}
+
 /* ---------- main loop ---------- */
 let last = performance.now();
 function frame(now){
   const dt = Math.min(0.05, (now-last)/1000); last = now;
-  update(dt);
+  if (!SHOT) update(dt);   // screenshot states stay frozen and stable
   drawScene();
   requestAnimationFrame(frame);
 }
 syncHud(); syncShop();
+setupShot();
 requestAnimationFrame(frame);
 </script>
 </body>
